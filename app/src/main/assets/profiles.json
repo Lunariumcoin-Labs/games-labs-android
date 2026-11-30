@@ -1,0 +1,56 @@
+{
+ "xln-miner": {
+  "orientation": "portrait",
+  "controls": "none",
+  "menuX": 1,
+  "menuY": 1
+ },
+ "xln-merge": {
+  "orientation": "portrait",
+  "controls": "none",
+  "menuX": 1,
+  "menuY": 1
+ },
+ "xln-flight": {
+  "orientation": "landscape",
+  "controls": "none",
+  "menuX": 0,
+  "menuY": 0.56,
+  "css": "@media (orientation:landscape){html.gl-app-game #fsB{display:none!important}html.gl-app-game .tabs button{padding:6px 8px!important;font-size:11px!important}html.gl-app-game #stage:has(#ov[style*=\"none\"]) #top .tabs button:not(.on):not(#tilt):not(#recB):not(#cam):not(#twrB):not(#qB):not(#snd){display:none!important}html.gl-app-game #gauges{display:flex!important;flex-wrap:wrap;justify-content:flex-end;gap:4px 12px;left:auto!important;right:12px!important;top:58px!important;bottom:auto!important;min-width:0!important;max-width:calc(100% - 300px);padding:5px 10px!important}html.gl-app-game #gauges .r{flex-direction:column;align-items:center!important;gap:0!important}html.gl-app-game #gauges small{font-size:8px!important}html.gl-app-game #hShip{font-size:11px!important;transform:scale(.85);transform-origin:right}html.gl-app-game #gauges b{font-size:15px!important;line-height:1.2}html.gl-app-game #gauges .r:has(#lThr){display:none!important}html.gl-app-game #gauges .bar{display:none!important}html.gl-app-game #twr{top:118px!important}html.gl-app-game #hLand{top:150px!important}html.gl-app-game #hRadar{top:44%!important}html.gl-app-game #arrow{top:118px!important;right:12px!important}html.gl-app-game #joy{left:26px!important;bottom:20px!important;width:140px!important;height:140px!important}html.gl-app-game #fire{left:auto!important;right:26px!important;bottom:20px!important;width:92px!important;height:92px!important;font-size:15px!important}html.gl-app-game #thrS{left:auto!important;right:49px!important;bottom:124px!important;height:min(118px,calc(100vh - 262px))!important}html.gl-app-game #mslB,html.gl-app-game #mtrB,html.gl-app-game #flrB,html.gl-app-game #lookB,html.gl-app-game #zoomB,html.gl-app-game #supB,html.gl-app-game #trB,html.gl-app-game #artB{left:auto!important;width:54px!important;height:54px!important}html.gl-app-game #mslB{right:132px!important;bottom:20px!important}html.gl-app-game #mtrB{right:132px!important;bottom:84px!important}html.gl-app-game #flrB{right:132px!important;bottom:84px!important}html.gl-app-game #zoomB{right:196px!important;bottom:20px!important}html.gl-app-game #lookB{right:196px!important;bottom:84px!important}html.gl-app-game #supB{right:132px!important;bottom:148px!important}html.gl-app-game #trB{right:196px!important;bottom:148px!important}html.gl-app-game #artB{right:260px!important;bottom:84px!important}html.gl-app-game body:not(.riv) .gl-assist{display:none!important}html.gl-app-game #stage:not(:has(#ov[style*=\"none\"])) .gl-kb{display:none!important}html.gl-app-game #ov{padding:56px 12px 12px!important}}@media (orientation:landscape) and (max-height:385px){html.gl-app-game #radar{top:66px!important;width:86px!important;height:86px!important}}",
+  "keys": [
+   {
+    "label": "⟲",
+    "code": "KeyQ",
+    "cls": "gl-rud",
+    "parent": "#stage",
+    "css": "position:absolute;z-index:1;left:182px;bottom:24px"
+   },
+   {
+    "label": "⟳",
+    "code": "KeyE",
+    "cls": "gl-rud",
+    "parent": "#stage",
+    "css": "position:absolute;z-index:1;left:238px;bottom:24px"
+   },
+   {
+    "label": "🎯",
+    "code": "KeyH",
+    "cls": "gl-assist",
+    "parent": "#stage",
+    "css": "position:absolute;z-index:1;right:260px;bottom:20px"
+   }
+  ],
+  "hints": [
+   {
+    "sel": "#lock",
+    "from": " — M [^<]*",
+    "to": " 🚀"
+   },
+   {
+    "sel": "#lock",
+    "from": " — N [^<]*",
+    "to": " 🚢"
+   }
+  ]
+ }
+}
