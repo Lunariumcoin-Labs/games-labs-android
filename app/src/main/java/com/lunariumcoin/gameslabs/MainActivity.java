@@ -195,7 +195,7 @@ public class MainActivity extends Activity {
     private JSONObject settings() throws org.json.JSONException {
         return new JSONObject().put("size", prefs.getInt("size", 100)).put("opacity", prefs.getInt("opacity", 100))
                 .put("left", prefs.getBoolean("left", false)).put("invert", prefs.getBoolean("invert", false))
-                .put("haptic", prefs.getBoolean("haptic", true));
+                .put("haptic", prefs.getBoolean("haptic", true)).put("hitvib", prefs.getBoolean("hitvib", true));
     }
 
     private static boolean canMute() {
@@ -300,6 +300,18 @@ public class MainActivity extends Activity {
             });
             d.show();
         });
+    }
+
+    /** Hit: one strong pulse. Death: a short and a long one. */
+    private void impact(boolean death) {
+        android.os.Vibrator v = getSystemService(android.os.Vibrator.class);
+        if (v == null || !v.hasVibrator()) return;
+        boolean strength = v.hasAmplitudeControl();
+        android.os.VibrationEffect e = death
+                ? (strength ? android.os.VibrationEffect.createWaveform(new long[]{0, 140, 80, 380}, new int[]{0, 255, 0, 255}, -1)
+                        : android.os.VibrationEffect.createWaveform(new long[]{0, 140, 80, 380}, -1))
+                : android.os.VibrationEffect.createOneShot(110, strength ? 220 : android.os.VibrationEffect.DEFAULT_AMPLITUDE);
+        v.vibrate(e, new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_GAME).build());
     }
 
     private void haptic() {
@@ -407,6 +419,10 @@ public class MainActivity extends Activity {
                         prefs.edit().putString("lang", l).apply();
                         buildNav();
                     }
+                    break;
+                case "hit":
+                case "death":
+                    if (prefs.getBoolean("hitvib", true)) impact("death".equals(m.optString("t")));
                     break;
                 case "haptic":
                     if (prefs.getBoolean("haptic", true)) haptic();

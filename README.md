@@ -17,6 +17,7 @@ The [Games Labs](https://lunariumcoin.com/multi-games/) platform in one Android 
 - **On-screen gamepad**: created automatically for canvas games that only understand the keyboard.
 - **In-game menu**: a small button that can be dragged anywhere pauses the match and opens the wallet or leaves the game.
 - **Settings screen**: language, sound, vibration, size and visibility of the controls, left-handed mode, and options for XLN Miner and XLN Flight.
+- **Vibration** when you are hit or die, which can be turned off in the settings.
 - **Five languages**: Portuguese, English, Russian, Ukrainian and Chinese.
 
 ## Security
@@ -44,6 +45,8 @@ The app reads the game list from the platform API. `app/src/main/assets/profiles
 <meta name="gl-orientation" content="landscape">
 <meta name="gl-controls" content="gamepad"> <!-- or "none" -->
 ```
+
+To vibrate, it may call `window.__glApp?.hit?.()` or `window.__glApp?.death?.()`.
 
 ## Build
 

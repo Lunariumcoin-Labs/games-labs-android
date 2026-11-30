@@ -100,7 +100,8 @@ class SettingsDialog extends Dialog {
             build();
         });
         if (host.canMute()) toggle(tr("sound"), null, "sound", true);
-        toggle(tr("vibration"), tr("vibration_d"), "haptic", true);
+        toggle(tr("hitvib"), null, "hitvib", true);
+        toggle(tr("vibration"), null, "haptic", true);
         toggle(tr("awake"), null, "awake", true);
 
         section(tr("s_controls"));
@@ -293,8 +294,8 @@ class SettingsDialog extends Dialog {
         TX.put("s_general", new String[]{"Geral", "General", "Общие", "Загальні", "通用"});
         TX.put("language", new String[]{"Idioma", "Language", "Язык", "Мова", "语言"});
         TX.put("sound", new String[]{"Som dos jogos", "Game sound", "Звук игр", "Звук ігор", "游戏声音"});
-        TX.put("vibration", new String[]{"Vibração", "Vibration", "Вибрация", "Вібрація", "振动"});
-        TX.put("vibration_d", new String[]{"Vibra ao tocar nos controles", "Vibrates when you touch the controls", "При касании элементов управления", "Під час дотику до елементів керування", "触摸控件时振动"});
+        TX.put("hitvib", new String[]{"Vibrar ao bater ou morrer", "Vibrate when hit or dead", "Вибрация при ударе или гибели", "Вібрація при ударі або загибелі", "受击或死亡时振动"});
+        TX.put("vibration", new String[]{"Vibrar ao tocar nos controles", "Vibrate when touching the controls", "Вибрация при касании кнопок", "Вібрація під час дотику до кнопок", "触摸控件时振动"});
         TX.put("awake", new String[]{"Manter a tela acesa no jogo", "Keep the screen on while playing", "Не выключать экран в игре", "Не вимикати екран у грі", "游戏时保持屏幕常亮"});
         TX.put("s_controls", new String[]{"Controles na tela", "On-screen controls", "Управление на экране", "Керування на екрані", "屏幕控件"});
         TX.put("size", new String[]{"Tamanho", "Size", "Размер", "Розмір", "大小"});

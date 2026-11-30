@@ -29,7 +29,7 @@
   }
   if (navigator.vibrate) {
     var vib = navigator.vibrate.bind(navigator);
-    navigator.vibrate = function (p) { return S.haptic === false ? true : vib(p); };
+    navigator.vibrate = function (p) { return S.hitvib === false ? true : vib(p); };
   }
   if (game) {
     var lastTap = 0;
@@ -55,6 +55,48 @@
     Element.prototype.requestFullscreen = function () { return Promise.resolve(); };
     document.exitFullscreen = function () { return Promise.resolve(); };
   }
+
+  /* ---- vibration when the player is hit or dies ----
+   * Games the app does not know may call __glApp.hit() / __glApp.death(). */
+  var lastHit = 0;
+  function hit() { var n = Date.now(); if (S.hitvib === false || n - lastHit < 200) return; lastHit = n; send({ t: 'hit' }); }
+  function death() { if (S.hitvib === false) return; lastHit = Date.now() + 600; send({ t: 'death' }); }
+  window.__glApp.hit = hit; window.__glApp.death = death;
+  var WATCH = {
+    'xln-miner': function () {          // lives + shield of the running match
+      var last = null, dead = false;
+      setInterval(function () {
+        var g = null; try { g = window.__game.scene.getScene('game'); } catch (e) {}
+        if (!g || typeof g.lives !== 'number' || !g.scene.isActive()) { if (!g || !g.gameOver) last = null; return; }
+        var v = g.lives + (g.shield || 0), over = !!g.gameOver && g.lives <= 0;
+        if (over && !dead) death(); else if (last !== null && v < last && !over) hit();
+        dead = over; last = v;
+      }, 50);
+    },
+    'xln-flight': function () {         // hull in % and the game over panel
+      var hull = document.getElementById('hHull'), ov = document.getElementById('ov'), title = document.getElementById('ovT'), red = document.getElementById('hurt');
+      if (!hull || !ov || !title) return;
+      var last = null, dead = false, clock = document.getElementById('hTime'), lt = null;
+      function secs() { var m = /(\d+):([\d.]+)/.exec(clock ? clock.textContent : ''); return m ? m[1] * 60 + parseFloat(m[2]) : null; }
+      setInterval(function () {
+        var open = ov.style.display !== 'none', over = open && title.textContent.charCodeAt(0) === 0xD83D, v = parseFloat(hull.textContent);
+        var tm = open ? null : secs(), jump = tm !== null && lt !== null && tm - lt > 1.5;   // every hit or crash adds penalty seconds to the clock
+        if (over && !dead) death(); else if (!open && (jump || (last !== null && v < last))) hit();
+        lt = tm;
+        dead = over; last = open || isNaN(v) ? null : v;
+      }, 50);
+      if (red) new MutationObserver(function () { if (red.style.opacity === '1') hit(); }).observe(red, { attributes: true, attributeFilter: ['style'] });
+    },
+    'xln-merge': function () {          // the match is saved as over
+      var key = 'xlnmerge_run_v1', set = Storage.prototype.setItem, over = false, re = /"over":\s*true/;
+      try { over = re.test(localStorage.getItem(key) || ''); } catch (e) {}   // already over before this visit
+      Storage.prototype.setItem = function (k, v) {
+        if (k === key) { var now = re.test(v); if (now && !over) death(); over = now; }
+        return set.apply(this, arguments);
+      };
+    }
+  };
+  if (game && WATCH[slug]) document.addEventListener('DOMContentLoaded', WATCH[slug]);
 
   function style(css) {
     var s = document.createElement('style'); s.textContent = css;
