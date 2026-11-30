@@ -72,7 +72,8 @@ public class MainActivity extends Activity {
     private static final String ORIGIN = "https://lunariumcoin.com";
     private static final String HUB = ORIGIN + "/multi-games/";
     private static final String API = HUB + "api/?a=home";
-    private static final String LATEST = HUB + "app/latest.json";   // optional: {"versionCode":2,"url":"https://…"}
+    private static final String PROJECT = "https://github.com/Lunariumcoin-Labs/games-labs-android";
+    private static final String LATEST = "https://api.github.com/repos/Lunariumcoin-Labs/games-labs-android/releases/latest";
     private static final Set<String> ORIGINS = Collections.singleton(ORIGIN);
 
     private FrameLayout root, webBox;
@@ -137,7 +138,7 @@ public class MainActivity extends Activity {
         if (!buildWeb()) return;
         if (state == null || web.restoreState(state) == null) web.loadUrl(HUB);
         refreshGames();
-        checkUpdate();
+        checkUpdate(false);
     }
 
     /* ---------------- web ---------------- */
@@ -185,7 +186,127 @@ public class MainActivity extends Activity {
             });
         }
         injectScript();
+        applyMute();
         return true;
+    }
+
+    /* ---------------- settings ---------------- */
+
+    private JSONObject settings() throws org.json.JSONException {
+        return new JSONObject().put("size", prefs.getInt("size", 100)).put("opacity", prefs.getInt("opacity", 100))
+                .put("left", prefs.getBoolean("left", false)).put("invert", prefs.getBoolean("invert", false))
+                .put("haptic", prefs.getBoolean("haptic", true));
+    }
+
+    private static boolean canMute() {
+        return WebViewFeature.isFeatureSupported(WebViewFeature.MUTE_AUDIO);
+    }
+
+    private void applyMute() {
+        if (web != null && canMute()) WebViewCompat.setAudioMuted(web, !prefs.getBoolean("sound", true));
+    }
+
+    private void applySettings() {
+        if (web == null) return;
+        applyMute();
+        keepAwake();
+        injectScript();
+        try {
+            web.evaluateJavascript("window.__glApp&&__glApp.apply&&__glApp.apply(" + settings() + ")", null);
+        } catch (org.json.JSONException ignored) { }
+    }
+
+    private void keepAwake() {
+        if (slug != null && prefs.getBoolean("awake", true)) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    private void store(String key, String value) {
+        if (web != null) web.evaluateJavascript("try{localStorage.setItem('" + key + "','" + value + "')}catch(e){}", null);
+    }
+
+    /** Opens the settings screen; inside a game the match stays paused meanwhile. */
+    private void openSettings() {
+        if (web == null || menuOpen) return;
+        menuOpen = true;
+        // the games keep some choices themselves: show what is really in use
+        web.evaluateJavascript("(function(){function g(k,d){try{return localStorage.getItem(k)||d}catch(e){return d}}return {q:g('xlnflight_q','auto'),joy:g('xln_joy','1')}})()", r -> {
+            if (isFinishing() || isDestroyed() || web == null) return;
+            JSONObject page;
+            try {
+                page = new JSONObject(r);
+            } catch (Exception e) {
+                page = new JSONObject();
+            }
+            if (slug != null) web.onPause();
+            String before = lang;
+            boolean[] hand = {prefs.getBoolean("left", false)};
+            SettingsDialog d = new SettingsDialog(this, prefs, lang, page, new SettingsDialog.Host() {
+                @Override
+                public void changed() {
+                    applySettings();
+                    boolean left = prefs.getBoolean("left", false);
+                    if (left != hand[0]) store("xln_joy_side", left ? "r" : "l");   // the Miner keeps its own side otherwise
+                    hand[0] = left;
+                }
+
+                @Override
+                public void store(String k, String v) {
+                    MainActivity.this.store(k, v);
+                }
+
+                @Override
+                public void language(String code) {
+                    lang = code;
+                    prefs.edit().putString("lang", code).apply();
+                    store("xlnminer_lang", code);
+                    buildNav();
+                }
+
+                @Override
+                public void resetAll() {
+                    SharedPreferences.Editor e = prefs.edit();
+                    for (String k : prefs.getAll().keySet()) if (!k.equals("lang") && !k.equals("games")) e.remove(k);
+                    e.apply();
+                    hand[0] = false;
+                    applySettings();
+                    store("xln_joy_side", "l");
+                    store("xln_joy", "1");
+                    store("xlnflight_q", "auto");
+                    placeHandle();
+                }
+
+                @Override
+                public void checkUpdate() {
+                    MainActivity.this.checkUpdate(true);
+                }
+
+                @Override
+                public void openProject() {
+                    external(Uri.parse(PROJECT));
+                }
+
+                @Override
+                public boolean canMute() {
+                    return MainActivity.canMute();
+                }
+            });
+            d.setOnDismissListener(x -> {
+                menuOpen = false;
+                if (web == null) return;
+                web.onResume();
+                if (slug != null) WindowCompat.getInsetsController(getWindow(), root).hide(WindowInsetsCompat.Type.systemBars());
+                else if (!before.equals(lang)) web.reload();
+            });
+            d.show();
+        });
+    }
+
+    private void haptic() {
+        android.os.Vibrator v = getSystemService(android.os.Vibrator.class);
+        if (v == null || !v.hasVibrator()) return;
+        v.vibrate(Build.VERSION.SDK_INT >= 29 ? android.os.VibrationEffect.createPredefined(android.os.VibrationEffect.EFFECT_CLICK)
+                : android.os.VibrationEffect.createOneShot(14, android.os.VibrationEffect.DEFAULT_AMPLITUDE));
     }
 
     private void injectScript() {
@@ -196,7 +317,7 @@ public class MainActivity extends Activity {
 
     private String scriptText() {
         try {
-            JSONObject cfg = new JSONObject().put("version", BuildConfig.VERSION_NAME).put("games", new JSONObject(games)).put("profiles", profiles);
+            JSONObject cfg = new JSONObject().put("version", BuildConfig.VERSION_NAME).put("games", new JSONObject(games)).put("profiles", profiles).put("settings", settings());
             return asset("inject.js").replace("/*CFG*/{}/*END*/", cfg.toString());
         } catch (Exception e) {
             return "";
@@ -287,6 +408,9 @@ public class MainActivity extends Activity {
                         buildNav();
                     }
                     break;
+                case "haptic":
+                    if (prefs.getBoolean("haptic", true)) haptic();
+                    break;
                 case "orientation":
                     if (slug != null) setRequestedOrientation(orientation(m.optString("v")));
                     break;
@@ -307,18 +431,17 @@ public class MainActivity extends Activity {
         String g = games.get(p);
         if (g == null ? slug == null : g.equals(slug)) return;
         slug = g;
+        keepAwake();
         WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), root);
         if (g != null) {
             JSONObject prof = profiles.optJSONObject(g);
             setRequestedOrientation(orientation(prof == null ? "any" : prof.optString("orientation", "any")));
-            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
             c.hide(WindowInsetsCompat.Type.systemBars());
             handle.setVisibility(View.VISIBLE);
             root.post(this::placeHandle);
         } else {
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
-            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             c.show(WindowInsetsCompat.Type.systemBars());
             handle.setVisibility(View.GONE);
         }
@@ -378,21 +501,42 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    private void checkUpdate() {
+    /** Looks for a newer release on the project's GitHub; on its own, at most once a day. */
+    private void checkUpdate(boolean asked) {
+        long day = System.currentTimeMillis() / 86400000L;
+        if (!asked && prefs.getLong("updateDay", 0) == day) return;
         new Thread(() -> {
+            Uri found = null;
+            boolean ok = false;
             try {
                 JSONObject v = new JSONObject(get(LATEST));
-                Uri u = Uri.parse(v.getString("url"));
-                boolean trusted = "https".equals(u.getScheme()) && ("lunariumcoin.com".equals(u.getHost())
-                        || ("github.com".equals(u.getHost()) && u.getPath() != null && u.getPath().startsWith("/Lunariumcoin-Labs/")));
-                if (!trusted || v.getInt("versionCode") <= BuildConfig.VERSION_CODE) return;
-                ui.post(() -> {
-                    if (isFinishing() || isDestroyed()) return;
-                    dialog().setTitle(tr("update")).setPositiveButton(tr("download"), (d, w) -> external(u))
-                            .setNegativeButton(tr("later"), null).show();
-                });
+                ok = true;
+                prefs.edit().putLong("updateDay", day).apply();
+                if (newer(v.getString("tag_name"), BuildConfig.VERSION_NAME)) {
+                    JSONArray files = v.getJSONArray("assets");
+                    for (int i = 0; i < files.length(); i++) {
+                        String u = files.getJSONObject(i).getString("browser_download_url");
+                        if (u.startsWith(PROJECT + "/") && u.endsWith(".apk")) found = Uri.parse(u);
+                    }
+                }
             } catch (Exception ignored) { }
+            Uri u = found;
+            boolean reached = ok;
+            ui.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (u != null) dialog().setTitle(tr("update")).setPositiveButton(tr("download"), (d, w) -> external(u)).setNegativeButton(tr("later"), null).show();
+                else if (asked) Toast.makeText(this, tr(reached ? "uptodate" : "noupdate"), Toast.LENGTH_LONG).show();
+            });
         }).start();
+    }
+
+    private static boolean newer(String tag, String current) {
+        String[] a = tag.replaceAll("[^0-9.]", "").split("\\."), b = current.split("\\.");
+        for (int i = 0; i < Math.max(a.length, b.length); i++) {
+            int x = i < a.length && !a[i].isEmpty() ? Integer.parseInt(a[i]) : 0, y = i < b.length ? Integer.parseInt(b[i]) : 0;
+            if (x != y) return x > y;
+        }
+        return false;
     }
 
     private static String get(String url) throws Exception {
@@ -428,7 +572,7 @@ public class MainActivity extends Activity {
         navItem(R.drawable.ic_pad, "games", () -> section("t_games"));
         navItem(R.drawable.ic_trophy, "rank", () -> section("t_rank"));
         navItem(R.drawable.ic_wallet, "wallet", this::wallet);
-        navItem(R.drawable.ic_menu, "menu", () -> web.evaluateJavascript("(function(){var b=document.getElementById('gl-bx');if(b)b.click()})()", null));
+        navItem(R.drawable.ic_cog, "settings", this::openSettings);
     }
 
     private void navItem(int icon, String key, Runnable action) {
@@ -555,16 +699,22 @@ public class MainActivity extends Activity {
         if (menuOpen || web == null) return;
         menuOpen = true;
         web.onPause();      // pauses the match (the page sees itself as hidden)
-        String[] items = {tr("resume"), tr("restart"), tr("wallet"), tr("exit")};
+        boolean[] toSettings = new boolean[1];
+        String[] items = {tr("resume"), tr("restart"), tr("settings"), tr("wallet"), tr("exit")};
         AlertDialog d = dialog().setTitle(names.containsKey(slug) ? names.get(slug) : "Games Labs").setItems(items, (x, w) -> {
             if (web == null) return;
             web.onResume();
             if (w == 1) web.reload();
-            if (w == 2) wallet();
-            if (w == 3) open(HUB);
+            toSettings[0] = w == 2;     // opens once this menu has closed
+            if (w == 3) wallet();
+            if (w == 4) open(HUB);
         }).create();
         d.setOnDismissListener(x -> {
             menuOpen = false;
+            if (toSettings[0] && web != null) {
+                openSettings();
+                return;
+            }
             if (web != null) web.onResume();
             if (slug != null) WindowCompat.getInsetsController(getWindow(), root).hide(WindowInsetsCompat.Type.systemBars());
         });
@@ -698,7 +848,9 @@ public class MainActivity extends Activity {
         TX.put("games", new String[]{"Jogos", "Games", "Игры", "Ігри", "游戏"});
         TX.put("rank", new String[]{"Ranking", "Ranking", "Рейтинг", "Рейтинг", "排行"});
         TX.put("wallet", new String[]{"Carteira", "Wallet", "Кошелёк", "Гаманець", "钱包"});
-        TX.put("menu", new String[]{"Menu", "Menu", "Меню", "Меню", "菜单"});
+        TX.put("settings", new String[]{"Ajustes", "Settings", "Настройки", "Опції", "设置"});
+        TX.put("uptodate", new String[]{"Você já tem a versão mais recente", "You already have the latest version", "У вас последняя версия", "У вас остання версія", "已是最新版本"});
+        TX.put("noupdate", new String[]{"Não foi possível verificar agora", "Could not check right now", "Не удалось проверить", "Не вдалося перевірити", "暂时无法检查"});
         TX.put("resume", new String[]{"Continuar jogando", "Resume", "Продолжить", "Продовжити", "继续游戏"});
         TX.put("restart", new String[]{"Recarregar o jogo", "Reload game", "Перезагрузить игру", "Перезавантажити гру", "重新加载游戏"});
         TX.put("exit", new String[]{"Sair do jogo", "Leave game", "Выйти из игры", "Вийти з гри", "退出游戏"});

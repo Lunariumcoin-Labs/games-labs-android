@@ -16,6 +16,7 @@ The [Games Labs](https://lunariumcoin.com/multi-games/) platform in one Android 
 - **Made for touch**: each game gets its own orientation, full screen and controls. XLN Flight has a two-thumb layout, with rudder buttons that used to exist only on the keyboard.
 - **On-screen gamepad**: created automatically for canvas games that only understand the keyboard.
 - **In-game menu**: a small button that can be dragged anywhere pauses the match and opens the wallet or leaves the game.
+- **Settings screen**: language, sound, vibration, size and visibility of the controls, left-handed mode, and options for XLN Miner and XLN Flight.
 - **Five languages**: Portuguese, English, Russian, Ukrainian and Chinese.
 
 ## Security

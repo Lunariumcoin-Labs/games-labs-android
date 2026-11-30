@@ -12,7 +12,34 @@
   var slug = (CFG.games || {})[path] || null;
   var game = !!slug;
   var P = (CFG.profiles || {})[slug] || {};
-  window.__glApp = { version: CFG.version, slug: slug, game: game };
+  var S = CFG.settings || {};
+  window.__glApp = { version: CFG.version, slug: slug, game: game, apply: function (n) { S = n || {}; apply(); } };
+
+  /* ---- user settings (native screen): size, visibility, hand, vibration ---- */
+  function apply() {
+    var d = document.documentElement; if (!d || !game) return;
+    var size = (S.size || 100) / 100;
+    if (P.minWidth) size = Math.min(size, Math.max(0.8, innerWidth / P.minWidth));   // never overlaps on small screens
+    d.style.setProperty('--gl-k', size);
+    d.style.setProperty('--gl-o', (S.opacity || 100) / 100);
+    d.classList.toggle('gl-left', !!S.left);
+    var inv = P.invert && document.querySelector(P.invert);
+    if (inv && inv.classList.contains('on') !== !!S.invert) inv.click();
+    if (document.getElementById('gl-pad')) { document.getElementById('gl-pad').remove(); gamepad(); }
+  }
+  if (navigator.vibrate) {
+    var vib = navigator.vibrate.bind(navigator);
+    navigator.vibrate = function (p) { return S.haptic === false ? true : vib(p); };
+  }
+  if (game) {
+    var lastTap = 0;
+    document.addEventListener('pointerdown', function (e) {
+      if (S.haptic === false || !e.target.closest || Date.now() - lastTap < 40) return;
+      if (e.target.closest(P.haptic || 'button,.gl-kb,#gl-pad .b')) { lastTap = Date.now(); send({ t: 'haptic' }); }
+    }, true);
+    addEventListener('resize', function () { apply(); });
+    addEventListener('load', function () { apply(); });   // the game has bound its own buttons by now
+  }
 
   /* ---- what Android WebView lacks ---- */
   if (!navigator.share) navigator.share = function (d) {
@@ -55,7 +82,8 @@
     if (!game) return;
     document.documentElement.classList.add('fs', 'gl-app-game');
     style('html.gl-app-game{--gl-top:0px!important;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}' +
-      'html.gl-app-game #gl-top{display:none!important}html.gl-app-game body{padding-top:0!important}' + (P.css || ''));
+      'html.gl-app-game #gl-top{display:none!important}html.gl-app-game body{padding-top:0!important}' + (P.css || '') + 'html.gl-app-game :is(' + (P.ctl || '#gl-none') + ',#gl-pad){opacity:var(--gl-o,1)!important}');
+    apply();
     var om = document.querySelector('meta[name="gl-orientation"]');
     if (om && !P.orientation) send({ t: 'orientation', v: om.content });
     (P.keys || []).forEach(addKeyButton);
@@ -93,18 +121,21 @@
   }
   var BTN = 'position:fixed;z-index:8000;display:grid;place-items:center;border-radius:50%;touch-action:none;user-select:none;border:2px solid #ffd24a;background:#0b1430bb;color:#ffe9a8;font:800 18px system-ui;';
   function addKeyButton(k) {
-    var b = document.createElement('div'); b.className = 'gl-kb ' + (k.cls || ''); b.textContent = k.label; b.style.cssText = BTN + 'width:46px;height:46px;' + k.css;
+    var b = document.createElement('div'); b.className = 'gl-kb ' + (k.cls || ''); b.textContent = k.label; b.style.cssText = BTN + 'width:46px;height:46px;' + (k.css || '');
     (document.querySelector(k.parent || 'body') || document.body).appendChild(b); b.dataset.code = k.code; hold(b, k.code);
   }
   function gamepad() {
     if (document.getElementById('gl-pad')) return;
     var w = document.createElement('div'); w.id = 'gl-pad'; document.body.appendChild(w);
-    style('#gl-pad .b{' + BTN + '}#gl-pad .b.on{background:#ffd24a;color:#2b1c00}');
+    var sd = S.left ? 'right' : 'left', bd = S.left ? 'left' : 'right';
+    function corner(x) { var c = document.createElement('div'); c.style.cssText = 'position:fixed;z-index:8000;bottom:0;width:0;height:0;' + x + ':0;transform:scale(var(--gl-k,1));transform-origin:' + x + ' bottom'; w.appendChild(c); return c; }
+    var cs = corner(sd), cb = corner(bd);
+    if (!document.getElementById('gl-pad-css')) { var pc = document.createElement('style'); pc.id = 'gl-pad-css'; pc.textContent = '#gl-pad .b{' + BTN + 'position:absolute}#gl-pad .b.on{background:#ffd24a;color:#2b1c00}'; document.head.appendChild(pc); }
     // directional stick: up to two directions at once
     var st = document.createElement('div');
-    st.style.cssText = BTN + 'left:22px;bottom:26px;width:136px;height:136px;border-color:#5ad7ff88;background:#0b143088';
+    st.style.cssText = BTN + 'position:absolute;' + sd + ':22px;bottom:26px;width:136px;height:136px;border-color:#5ad7ff88;background:#0b143088';
     var kn = document.createElement('div'); kn.style.cssText = 'width:56px;height:56px;border-radius:50%;background:#5ad7ffcc;border:2px solid #fff6;pointer-events:none';
-    st.appendChild(kn); w.appendChild(st);
+    st.appendChild(kn); cs.appendChild(st);
     var id = null, cur = {};
     function set(n) {
       ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].forEach(function (c) {
@@ -127,8 +158,8 @@
     function end(e) { if (e.pointerId !== id) return; id = null; kn.style.transform = ''; set({}); }
     st.addEventListener('pointerdown', function (e) { e.preventDefault(); id = e.pointerId; try { st.setPointerCapture(id); } catch (x) {} mv(e); });
     st.addEventListener('pointermove', mv); st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end);
-    [['A', 'Space', 'right:26px;bottom:44px;width:84px;height:84px;font-size:26px'], ['B', 'Enter', 'right:122px;bottom:30px;width:62px;height:62px'], ['P', 'KeyP', 'right:30px;bottom:150px;width:46px;height:46px']].forEach(function (d) {
-      var b = document.createElement('div'); b.className = 'b'; b.textContent = d[0]; b.style.cssText = d[2]; w.appendChild(b); hold(b, d[1]);
+    [['A', 'Space', bd + ':26px;bottom:44px;width:84px;height:84px;font-size:26px'], ['B', 'Enter', bd + ':122px;bottom:30px;width:62px;height:62px'], ['P', 'KeyP', bd + ':30px;bottom:150px;width:46px;height:46px']].forEach(function (d) {
+      var b = document.createElement('div'); b.className = 'b'; b.textContent = d[0]; b.style.cssText = d[2]; cb.appendChild(b); hold(b, d[1]);
     });
   }
 })();
